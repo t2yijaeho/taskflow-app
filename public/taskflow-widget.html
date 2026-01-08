@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TaskFlow</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-muted: #64748b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      min-height: 100%;
+    }
+
+    .container {
+      max-width: 400px;
+      margin: 0 auto;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .header h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+
+    .badge {
+      background: var(--primary);
+      color: white;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+
+    .add-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .add-form input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .add-form input:focus {
+      border-color: var(--primary);
+    }
+
+    .add-form button {
+      padding: 10px 18px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .add-form button:hover {
+      background: var(--primary-hover);
+    }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .task-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: box-shadow 0.2s;
+    }
+
+    .task-item:hover {
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    .task-item[data-completed="true"] {
+      opacity: 0.6;
+    }
+
+    .task-item[data-completed="true"] .task-title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .checkbox {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--success);
+      cursor: pointer;
+    }
+
+    .task-content {
+      flex: 1;
+    }
+
+    .task-title {
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .task-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .priority {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+
+    .priority-high { background: #fee2e2; color: #dc2626; }
+    .priority-medium { background: #fef3c7; color: #d97706; }
+    .priority-low { background: #dcfce7; color: #16a34a; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty-state svg {
+      width: 48px;
+      height: 48px;
+      margin-bottom: 12px;
+      opacity: 0.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📋 TaskFlow</h1>
+      <span class="badge" id="task-count">0 tasks</span>
+    </div>
+
+    <form class="add-form" id="add-form" autocomplete="off">
+      <input 
+        type="text" 
+        id="task-input" 
+        name="title" 
+        placeholder="Add a new task..." 
+        required 
+      />
+      <button type="submit">Add</button>
+    </form>
+
+    <div class="task-list" id="task-list"></div>
+  </div>
+
+  <script type="module">
+    const listEl = document.getElementById('task-list');
+    const formEl = document.getElementById('add-form');
+    const inputEl = document.getElementById('task-input');
+    const countEl = document.getElementById('task-count');
+
+    // Initialize from ChatGPT's tool output
+    let tasks = [...(window.openai?.toolOutput?.tasks ?? [])];
+
+    function render() {
+      const pending = tasks.filter(t => !t.completed).length;
+      countEl.textContent = `${pending} pending`;
+
+      if (tasks.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            <p>No tasks yet. Add one above!</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = tasks.map(task => `
+        <div class="task-item" data-id="${task.id}" data-completed="${task.completed}">
+          <input 
+            type="checkbox" 
+            class="checkbox" 
+            ${task.completed ? 'checked' : ''}
+          />
+          <div class="task-content">
+            <div class="task-title">${escapeHtml(task.title)}</div>
+            <div class="task-meta">
+              ${task.assignee ? `@${task.assignee}` : 'Unassigned'}
+              ${task.dueDate ? ` · Due ${task.dueDate}` : ''}
+            </div>
+          </div>
+          ${task.priority ? `<span class="priority priority-${task.priority}">${task.priority}</span>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function updateFromResponse(response) {
+      if (response?.structuredContent?.tasks) {
+        tasks = response.structuredContent.tasks;
+        render();
+      }
+    }
+
+    // Listen for ChatGPT state updates
+    window.addEventListener('openai:set_globals', (event) => {
+      const globals = event.detail?.globals;
+      if (globals?.toolOutput?.tasks) {
+        tasks = globals.toolOutput.tasks;
+        render();
+      }
+    }, { passive: true });
+
+    // Local mutation for optimistic UI
+    function mutateLocally(name, payload) {
+      if (name === 'add_task') {
+        tasks = [...tasks, {
+          id: crypto.randomUUID(),
+          title: payload.title,
+          priority: payload.priority || 'medium',
+          completed: false,
+          createdAt: new Date().toISOString()
+        }];
+      }
+      if (name === 'complete_task') {
+        tasks = tasks.map(t => 
+          t.id === payload.id ? { ...t, completed: true } : t
+        );
+      }
+      render();
+    }
+
+    // Call MCP tools through ChatGPT
+    async function callTool(name, payload) {
+      if (window.openai?.callTool) {
+        const response = await window.openai.callTool(name, payload);
+        updateFromResponse(response);
+        return;
+      }
+      // Fallback for local testing
+      mutateLocally(name, payload);
+    }
+
+    // Form submission
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = inputEl.value.trim();
+      if (!title) return;
+      
+      await callTool('add_task', { title });
+      inputEl.value = '';
+    });
+
+    // Checkbox toggle
+    listEl.addEventListener('change', async (e) => {
+      if (!e.target.matches('.checkbox')) return;
+      const id = e.target.closest('.task-item')?.dataset.id;
+      if (id && e.target.checked) {
+        await callTool('complete_task', { id });
+      }
+    });
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
